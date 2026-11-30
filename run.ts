@@ -1,8 +1,19 @@
-import { getInput, getIDToken, setSecret, setOutput, setFailed } from "@actions/core";
+import {
+  getInput,
+  getIDToken,
+  getState,
+  saveState,
+  setSecret,
+  setOutput,
+  setFailed,
+  warning,
+} from "@actions/core";
 import { HttpClient, HttpCodes } from "@actions/http-client";
 import { BearerCredentialHandler } from "@actions/http-client/lib/auth";
 
 export class VaultError extends Error {}
+
+const VAULT_TOKEN_STATE = "vault-token";
 
 async function readJsonBody(
   response: { readBody(): Promise<string> },
@@ -59,6 +70,7 @@ export async function obtainK8sCredentials({
   k8sRole,
   k8sNamespace,
   clusterRoleBinding,
+  ttl,
 }: {
   httpClient: HttpClient;
   vaultServer: string;
@@ -66,12 +78,16 @@ export async function obtainK8sCredentials({
   k8sRole: string;
   k8sNamespace?: string;
   clusterRoleBinding: boolean;
+  ttl?: string;
 }): Promise<string> {
   const requestBody: { [key: string]: string | boolean | undefined } = {
     kubernetes_namespace: k8sNamespace,
   };
   if (clusterRoleBinding) {
     requestBody.cluster_role_binding = true;
+  }
+  if (ttl) {
+    requestBody.ttl = ttl;
   }
 
   const response = await httpClient.post(
@@ -136,6 +152,7 @@ export async function run(): Promise<void> {
     const k8sRole = getInput("vault-k8s-role", { required: true });
     const k8sNamespace = getInput("vault-k8s-namespace");
     const clusterRoleBinding = getInput("cluster-role-binding") === "true";
+    const ttl = getInput("ttl");
     const controllerUrl = getInput("k8s-controller-url", { required: true });
     const controllerCa = getInput("k8s-controller-ca", { required: true });
 
@@ -150,6 +167,7 @@ export async function run(): Promise<void> {
       githubToken,
     });
     setSecret(vaultToken);
+    saveState(VAULT_TOKEN_STATE, vaultToken);
     httpClient.handlers.push(new BearerCredentialHandler(vaultToken));
 
     const k8sToken = await obtainK8sCredentials({
@@ -159,11 +177,39 @@ export async function run(): Promise<void> {
       k8sRole,
       k8sNamespace,
       clusterRoleBinding,
+      ttl,
     });
     setSecret(k8sToken);
 
     setOutput("kubeconfig", buildKubeconfig({ controllerUrl, controllerCa, token: k8sToken }));
   } catch (error) {
     setFailed(error instanceof Error ? error.message : String(error));
+  }
+}
+
+// Revoking the Vault token also revokes the k8s credentials lease it created,
+// so Vault deletes the service account token as soon as the job ends.
+export async function post(): Promise<void> {
+  const vaultToken = getState(VAULT_TOKEN_STATE);
+  if (!vaultToken) {
+    return;
+  }
+  setSecret(vaultToken);
+
+  try {
+    const vaultServer = getInput("vault-server", { required: true }).replace(/\/+$/, "");
+    const httpClient = new HttpClient(undefined, [new BearerCredentialHandler(vaultToken)]);
+    const response = await httpClient.post(`${vaultServer}/v1/auth/token/revoke-self`, "");
+    const statusCode = response.message.statusCode;
+    // Revocation is best-effort: the credentials still expire at their TTL, so don't fail the job.
+    if (!statusCode || statusCode < 200 || statusCode >= 300) {
+      warning(
+        `Unexpected response (${statusCode}) from Vault when revoking token, credentials will remain valid until they expire: ${await response.readBody()}`,
+      );
+    }
+  } catch (error) {
+    warning(
+      `Failed to revoke Vault token, credentials will remain valid until they expire: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }

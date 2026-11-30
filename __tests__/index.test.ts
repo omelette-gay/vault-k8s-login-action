@@ -6,8 +6,15 @@ const core = vi.hoisted(() => ({
   setSecret: vi.fn(),
   setOutput: vi.fn(),
   setFailed: vi.fn(),
+  saveState: vi.fn(),
+  getState: vi.fn(),
+  warning: vi.fn(),
 }));
-const http = vi.hoisted(() => ({ post: vi.fn(), handlers: [] as unknown[] }));
+const http = vi.hoisted(() => ({
+  post: vi.fn(),
+  handlers: [] as unknown[],
+  constructedWith: [] as unknown[][],
+}));
 
 vi.mock("@actions/core", () => core);
 vi.mock("@actions/http-client", () => ({
@@ -15,6 +22,9 @@ vi.mock("@actions/http-client", () => ({
   HttpClient: class {
     post = http.post;
     handlers = http.handlers;
+    constructor(...args: unknown[]) {
+      http.constructedWith.push(args);
+    }
   },
 }));
 vi.mock("@actions/http-client/lib/auth", () => ({
@@ -23,7 +33,7 @@ vi.mock("@actions/http-client/lib/auth", () => ({
   },
 }));
 
-import { buildKubeconfig, run } from "../run.js";
+import { buildKubeconfig, post, run } from "../run.js";
 
 const inputs: Record<string, string> = {
   "vault-server": "https://vault.example.com//",
@@ -45,6 +55,7 @@ const reply = (statusCode: number, body: string) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   http.handlers.length = 0;
+  http.constructedWith.length = 0;
   core.getInput.mockImplementation((name: string, opts?: { required?: boolean }) => {
     const value = inputs[name] ?? "";
     if (opts?.required && !value) throw new Error(`Input required and not supplied: ${name}`);
@@ -76,6 +87,7 @@ describe("run", () => {
     );
     expect(http.handlers).toHaveLength(1);
     expect(core.setSecret).toHaveBeenCalledWith("vault-token");
+    expect(core.saveState).toHaveBeenCalledWith("vault-token", "vault-token");
     expect(core.setSecret).toHaveBeenCalledWith("k8s-token");
     expect(core.setOutput).toHaveBeenCalledWith(
       "kubeconfig",
@@ -101,6 +113,23 @@ describe("run", () => {
 
     expect(http.post.mock.calls[1][1]).toBe(
       JSON.stringify({ kubernetes_namespace: "apps", cluster_role_binding: true }),
+    );
+  });
+
+  it("requests a TTL when given", async () => {
+    inputs.ttl = "10m";
+    http.post
+      .mockResolvedValueOnce(reply(200, JSON.stringify({ auth: { client_token: "t" } })))
+      .mockResolvedValueOnce(reply(200, JSON.stringify({ data: { service_account_token: "k" } })));
+
+    try {
+      await run();
+    } finally {
+      delete inputs.ttl;
+    }
+
+    expect(http.post.mock.calls[1][1]).toBe(
+      JSON.stringify({ kubernetes_namespace: "apps", ttl: "10m" }),
     );
   });
 
@@ -164,6 +193,51 @@ describe("run", () => {
     await run();
 
     expect(core.setFailed).toHaveBeenCalledWith("no id-token permission");
+  });
+});
+
+describe("post", () => {
+  it("revokes the Vault token saved by the main step", async () => {
+    core.getState.mockReturnValue("vault-token");
+    http.post.mockResolvedValueOnce(reply(204, ""));
+
+    await post();
+
+    expect(core.setSecret).toHaveBeenCalledWith("vault-token");
+    expect(http.post).toHaveBeenCalledWith(
+      "https://vault.example.com/v1/auth/token/revoke-self",
+      "",
+    );
+    expect(http.constructedWith[0][1]).toEqual([{ token: "vault-token" }]);
+    expect(core.warning).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the main step never logged in", async () => {
+    core.getState.mockReturnValue("");
+
+    await post();
+
+    expect(http.post).not.toHaveBeenCalled();
+  });
+
+  it("warns rather than fails when Vault refuses the revocation", async () => {
+    core.getState.mockReturnValue("vault-token");
+    http.post.mockResolvedValueOnce(reply(403, "permission denied"));
+
+    await post();
+
+    expect(core.warning).toHaveBeenCalledWith(expect.stringContaining("(403)"));
+    expect(core.setFailed).not.toHaveBeenCalled();
+  });
+
+  it("warns rather than fails when Vault is unreachable", async () => {
+    core.getState.mockReturnValue("vault-token");
+    http.post.mockRejectedValueOnce(new Error("ECONNREFUSED"));
+
+    await post();
+
+    expect(core.warning).toHaveBeenCalledWith(expect.stringContaining("ECONNREFUSED"));
+    expect(core.setFailed).not.toHaveBeenCalled();
   });
 });
 
