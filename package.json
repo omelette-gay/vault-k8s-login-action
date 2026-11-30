@@ -5,8 +5,9 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "build": "tsc",
-    "test": "prettier --check . && eslint && vitest run"
+    "build": "node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "prettier --check . && eslint && tsc --noEmit && vitest run"
   },
   "repository": {
     "type": "git",
@@ -28,8 +29,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@tsconfig/node20": "^20.1.11",
+    "@tsconfig/node24": "^24.0.6",
     "@types/node": "^24.19.4",
+    "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.14.0",
