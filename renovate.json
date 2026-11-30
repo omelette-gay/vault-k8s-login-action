@@ -8,6 +8,22 @@
       "matchDepTypes": ["devDependencies"],
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true
+    },
+    {
+      "description": "Skip TypeScript 7.0.x (unsupported by typescript-eslint); 7.1+ is allowed",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "!/^7\\.0\\./"
+    },
+    {
+      "description": "Hold Node.js at 24.x/25.x until GitHub Actions runners support Node 26 as an action target",
+      "matchPackageNames": ["node", "@types/node"],
+      "allowedVersions": "<26.0.0"
+    },
+    {
+      "description": "Don't replace @tsconfig/node24 with @tsconfig/node26 until runners support Node 26",
+      "matchPackageNames": ["@tsconfig/node24"],
+      "matchUpdateTypes": ["replacement"],
+      "enabled": false
     }
   ]
 }
