@@ -1,5 +1,8 @@
 name: Vault k8s login action
 description: Obtain k8s credentials from Vault using GitHub auth
+branding:
+  icon: lock
+  color: blue
 inputs:
   vault-server:
     description: The URL of the Vault server to access (e.g., https://vault.example.com/)
