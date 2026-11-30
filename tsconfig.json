@@ -1,7 +1,4 @@
 {
   "extends": "@tsconfig/node20/tsconfig.json",
-  "files": ["./index.ts"],
-  "compilerOptions": {
-    "types": ["jest"]
-  }
+  "files": ["./index.ts"]
 }
