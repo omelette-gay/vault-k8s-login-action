@@ -25,7 +25,10 @@ jobs:
           vault-k8s-role: deploy
           vault-k8s-namespace: my-app
           k8s-controller-url: https://k8s.example.com:6443
-          k8s-controller-ca: ${{ vars.K8S_CA_PEM }}
+          k8s-controller-ca: |
+            -----BEGIN CERTIFICATE-----
+            MIIB...
+            -----END CERTIFICATE-----
 
       - name: Use the cluster
         env:
