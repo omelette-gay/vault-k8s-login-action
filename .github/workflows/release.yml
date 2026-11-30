@@ -1,0 +1,99 @@
+name: Release
+
+# Releases the version in package.json from main. The built dist/ bundle is
+# committed to a release commit (a child of main, not on any branch), which
+# gets the immutable vX.Y.Z tag and the floating major tag (e.g. v1).
+#
+# To release: bump "version" in package.json via a PR, merge it, then run this
+# workflow from main.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: true
+
+      - name: "Setup node"
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: package.json
+
+      - name: "Determine version"
+        id: version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if ! [[ "$version" =~ ^([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json version '$version' is not a plain MAJOR.MINOR.PATCH version"
+            exit 1
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "major_tag=v${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+      - name: "Check the release doesn't already exist"
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git fetch --tags --quiet
+          if git rev-parse --verify --quiet "refs/tags/$TAG" > /dev/null; then
+            echo "::error::Tag $TAG already exists. Bump the version in package.json first."
+            exit 1
+          fi
+
+      - name: "Install dependencies"
+        run: npm ci
+
+      - name: "Run tests"
+        run: npm test
+
+      - name: "Build"
+        run: npm run build
+
+      - name: "Smoke test the bundle"
+        run: |
+          # Without an OIDC token the action should get as far as requesting one, which proves the bundle loads.
+          output="$(env -u ACTIONS_ID_TOKEN_REQUEST_URL \
+            "INPUT_VAULT-SERVER=https://vault.invalid" "INPUT_VAULT-GITHUB-MOUNTPOINT=github" \
+            "INPUT_VAULT-K8S-MOUNTPOINT=kubernetes" "INPUT_VAULT-K8S-ROLE=role" \
+            "INPUT_K8S-CONTROLLER-URL=https://k8s.invalid" "INPUT_K8S-CONTROLLER-CA=ca" \
+            node dist/index.js 2>&1 || true)"
+          echo "$output"
+          grep -q "ACTIONS_ID_TOKEN_REQUEST_URL" <<< "$output"
+
+      - name: "Create release commit"
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dist
+          git commit --message "release $TAG"
+
+      - name: "Tag and push"
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          MAJOR_TAG: ${{ steps.version.outputs.major_tag }}
+        run: |
+          git tag "$TAG"
+          git tag --force "$MAJOR_TAG"
+          # Atomic, so a failure can't leave the exact tag pushed without the major tag moved.
+          git push --atomic origin "refs/tags/$TAG" "+refs/tags/$MAJOR_TAG"
+
+      - name: "Create GitHub release"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes

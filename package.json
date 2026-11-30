@@ -1,7 +1,7 @@
 {
   "name": "vault-k8s-login-action",
   "version": "1.1.1",
-  "description": "Authenticates to Vault using a GitHub token in order to load credentials for a Kubernetes cluster",
+  "description": "Get short-lived Kubernetes (k8s) credentials as a kubeconfig from HashiCorp Vault, authenticating with GitHub's OIDC token",
   "main": "index.js",
   "type": "module",
   "scripts": {

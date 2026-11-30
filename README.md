@@ -1,4 +1,4 @@
-# vault-k8s-login-action
+# Kubernetes credentials from Vault
 
 Authenticates to [HashiCorp Vault](https://www.vaultproject.io/) using GitHub's OIDC token, then requests short-lived
 credentials from Vault's [Kubernetes secrets engine](https://developer.hashicorp.com/vault/docs/secrets/kubernetes)
@@ -93,18 +93,23 @@ The action expects the following to already exist in Vault. See Vault's document
 The action runs from a single bundle, `dist/index.js`, built with esbuild (`npm run build`). `dist/` is not committed to
 `main`; it's only committed on release commits. `npm test` runs prettier, eslint, a type check and the unit tests.
 
-To prepare a release (this will be replaced by a release workflow):
+## Releasing
 
-Edit the version in package.json, then
+Releases are made by the `Release` workflow (`.github/workflows/release.yml`):
 
-```shell
-npm ci
-npm test
-npm run build
-git add -f dist
-git commit -am "release v$(jq -r .version < package.json)"
-git tag v$(jq -r .version < package.json)
-git tag -f v$(jq -r .version < package.json | cut -d. -f1)
-git push -f --tags
-git reset --hard origin/main
-```
+1. Bump `version` in `package.json` (plain `MAJOR.MINOR.PATCH`) in a PR and merge it.
+2. Run the `Release` workflow from `main` (Actions tab, or `gh workflow run release.yml`).
+
+The workflow runs the tests, builds `dist/index.js`, and commits it (force-added, as `dist/` is gitignored) to a release
+commit that is a child of `main` but not on any branch. That commit gets the exact `vX.Y.Z` tag and the floating major
+tag (for example `v1`) is moved to it, then a GitHub Release is created with generated notes.
+
+`vX.Y.Z` tags are immutable (see the repository's tag ruleset), so a version can never be re-released: if something is
+wrong, bump the version and release again. If the workflow fails after pushing the tag but before creating the
+release, create the release for the existing tag by hand (`gh release create vX.Y.Z --verify-tag --generate-notes`).
+
+### Publishing to the GitHub Marketplace
+
+Marketplace publishing can only be done in the web UI. When the workflow has created a release, edit it, tick "Publish
+this Action to the GitHub Marketplace" and choose categories. This needs to be done once for the first listing, and may
+need repeating for later releases to appear as new Marketplace versions.
