@@ -1,4 +1,4 @@
-# vault-k8s-login-action
+# Kubernetes credentials from Vault
 
 Authenticates to [HashiCorp Vault](https://www.vaultproject.io/) using GitHub's OIDC token, then requests short-lived
 credentials from Vault's [Kubernetes secrets engine](https://developer.hashicorp.com/vault/docs/secrets/kubernetes)

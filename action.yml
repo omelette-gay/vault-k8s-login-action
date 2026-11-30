@@ -1,5 +1,5 @@
-name: Vault k8s login action
-description: Obtain k8s credentials from Vault using GitHub auth
+name: Kubernetes credentials from Vault
+description: "Get short-lived Kubernetes (k8s) credentials as a kubeconfig from HashiCorp Vault, authenticating with GitHub's OIDC token"
 branding:
   icon: lock
   color: blue
