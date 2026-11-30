@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@tsconfig/node20": "^20.1.11",
+    "@tsconfig/node24": "^24.0.6",
     "@types/node": "^24.19.4",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.9",

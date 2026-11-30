@@ -18,7 +18,7 @@ npm install
 rm -f .gitignore
 npm run build
 npm prune --production
-git add index.js node_modules
+git add index.js run.js node_modules
 git commit -am "release v$(jq -r .version < package.json)"
 git tag v$(jq -r .version < package.json)
 git tag -f v$(jq -r .version < package.json | cut -d. -f1)
