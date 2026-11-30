@@ -1,4 +1,5 @@
 {
   "extends": "@tsconfig/node24/tsconfig.json",
-  "files": ["./index.ts"]
+  "compilerOptions": { "noEmit": true },
+  "include": ["index.ts", "run.ts", "__tests__/**/*.ts"]
 }

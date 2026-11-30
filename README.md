@@ -8,17 +8,18 @@ Authenticates to Vault using a GitHub token in order to load credentials for a K
 - `npm install`
 - `npm test`
 
-To build this, we'll need to commit node_modules and also the built index.js file - these are not committed to main
-by default. So to prepare a release:
+The action runs from a single bundle, `dist/index.js`, built with esbuild (`npm run build`). `dist/` is not committed to
+`main`; it's only committed on release commits. `npm test` runs prettier, eslint, a type check and the unit tests.
+
+To prepare a release (this will be replaced by a release workflow):
 
 Edit the version in package.json, then
 
 ```shell
-npm install
-rm -f .gitignore
+npm ci
+npm test
 npm run build
-npm prune --production
-git add index.js run.js node_modules
+git add -f dist
 git commit -am "release v$(jq -r .version < package.json)"
 git tag v$(jq -r .version < package.json)
 git tag -f v$(jq -r .version < package.json | cut -d. -f1)

@@ -36,4 +36,4 @@ outputs:
     description: A Kubeconfig file which is authenticated for this cluster
 runs:
   using: node24
-  main: index.js
+  main: dist/index.js
