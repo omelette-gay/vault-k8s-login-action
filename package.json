@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
-    "test": "prettier --check . && eslint && jest"
+    "test": "prettier --check . && eslint && vitest run"
   },
   "repository": {
     "type": "git",
@@ -29,15 +29,14 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tsconfig/node20": "^20.1.11",
-    "@types/jest": "^30.0.0",
+    "@types/node": "^24.19.4",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.14.0",
-    "jest": "^30.5.2",
     "prettier": "^3.10.1",
-    "ts-jest": "^29.4.15",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@actions/core": "^3.0.1",
