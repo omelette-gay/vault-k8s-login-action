@@ -28,6 +28,8 @@ inputs:
     description: request for the credentials to be bound to a cluster role
     required: true
     default: "false"
+  ttl:
+    description: The TTL of the k8s credentials (e.g., 10m). Defaults to the Vault role's TTL
   k8s-controller-url:
     description: The URL to the Kube controller which will be embedded in the kubeconfig
     required: true
@@ -40,3 +42,4 @@ outputs:
 runs:
   using: node24
   main: dist/index.js
+  post: dist/post.js
