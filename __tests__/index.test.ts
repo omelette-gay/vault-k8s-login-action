@@ -199,9 +199,14 @@ describe("run", () => {
 describe("post", () => {
   it("revokes the Vault token saved by the main step", async () => {
     core.getState.mockReturnValue("vault-token");
-    http.post.mockResolvedValueOnce(reply(204, ""));
+    const response = reply(204, "");
+    const readBody = vi.spyOn(response, "readBody");
+    http.post.mockResolvedValueOnce(response);
 
     await post();
+
+    // An unread response keeps the socket, and so the step, alive until the server times it out.
+    expect(readBody).toHaveBeenCalled();
 
     expect(core.setSecret).toHaveBeenCalledWith("vault-token");
     expect(http.post).toHaveBeenCalledWith(
