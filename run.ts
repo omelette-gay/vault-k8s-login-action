@@ -201,10 +201,13 @@ export async function post(): Promise<void> {
     const httpClient = new HttpClient(undefined, [new BearerCredentialHandler(vaultToken)]);
     const response = await httpClient.post(`${vaultServer}/v1/auth/token/revoke-self`, "");
     const statusCode = response.message.statusCode;
+    // Always consume the body, even when empty: an unread response holds its socket open, which
+    // keeps Node running until the server closes the idle connection.
+    const body = await response.readBody();
     // Revocation is best-effort: the credentials still expire at their TTL, so don't fail the job.
     if (!statusCode || statusCode < 200 || statusCode >= 300) {
       warning(
-        `Unexpected response (${statusCode}) from Vault when revoking token, credentials will remain valid until they expire: ${await response.readBody()}`,
+        `Unexpected response (${statusCode}) from Vault when revoking token, credentials will remain valid until they expire: ${body}`,
       );
     }
   } catch (error) {
